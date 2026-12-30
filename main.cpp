@@ -131,20 +131,20 @@ void encrypt(
 
 	ComputeShader cs("./shaders/chacha_compute.ps");
 	cs.use();
-	cs.setInt("C1", 0x61707865);
-	cs.setInt("C2", 0x3320646e);
-	cs.setInt("C3", 0x79622d32);
-	cs.setInt("C4", 0x6b206574);
-	cs.setInt("K1", k[0]); cs.setInt("K2", k[1]);
-	cs.setInt("K3", k[2]); cs.setInt("K4", k[3]);
-	cs.setInt("K5", k[4]); cs.setInt("K6", k[5]);
-	cs.setInt("K7", k[6]); cs.setInt("K8", k[7]);
-	cs.setInt("N1", n[0]);
-	cs.setInt("N2", n[1]);
-	cs.setInt("N3", n[2]);
+	cs.setUint("C1", 0x61707865);
+	cs.setUint("C2", 0x3320646e);
+	cs.setUint("C3", 0x79622d32);
+	cs.setUint("C4", 0x6b206574);
+	cs.setUint("K1", k[0]); cs.setUint("K2", k[1]);
+	cs.setUint("K3", k[2]); cs.setUint("K4", k[3]);
+	cs.setUint("K5", k[4]); cs.setUint("K6", k[5]);
+	cs.setUint("K7", k[6]); cs.setUint("K8", k[7]);
+	cs.setUint("N1", n[0]);
+	cs.setUint("N2", n[1]);
+	cs.setUint("N3", n[2]);
 
-	//fixed: cast to float before dividing so ceil actually does something
-	glDispatchCompute((GLuint)std::ceil((float)loaded_images.padded / 256.0f), 1, 1);
+	//one group covers 256 invocations * 128 bytes = 32768 bytes, rounded up
+	glDispatchCompute((GLuint)(((size_t)loaded_images.padded + 32767) / 32768), 1, 1);
 	glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
 
 	uint32_t* ptr = (uint32_t*)glMapBuffer(GL_SHADER_STORAGE_BUFFER, GL_READ_ONLY);
@@ -216,20 +216,20 @@ void decrypt(
 
 	ComputeShader cs("./shaders/chacha_compute.ps");
 	cs.use();
-	cs.setInt("C1", 0x61707865);
-	cs.setInt("C2", 0x3320646e);
-	cs.setInt("C3", 0x79622d32);
-	cs.setInt("C4", 0x6b206574);
-	cs.setInt("K1", k[0]); cs.setInt("K2", k[1]);
-	cs.setInt("K3", k[2]); cs.setInt("K4", k[3]);
-	cs.setInt("K5", k[4]); cs.setInt("K6", k[5]);
-	cs.setInt("K7", k[6]); cs.setInt("K8", k[7]);
-	cs.setInt("N1", n[0]);
-	cs.setInt("N2", n[1]);
-	cs.setInt("N3", n[2]);
+	cs.setUint("C1", 0x61707865);
+	cs.setUint("C2", 0x3320646e);
+	cs.setUint("C3", 0x79622d32);
+	cs.setUint("C4", 0x6b206574);
+	cs.setUint("K1", k[0]); cs.setUint("K2", k[1]);
+	cs.setUint("K3", k[2]); cs.setUint("K4", k[3]);
+	cs.setUint("K5", k[4]); cs.setUint("K6", k[5]);
+	cs.setUint("K7", k[6]); cs.setUint("K8", k[7]);
+	cs.setUint("N1", n[0]);
+	cs.setUint("N2", n[1]);
+	cs.setUint("N3", n[2]);
 
-	//fixed: same integer division bug fix as encrypt
-	glDispatchCompute((GLuint)std::ceil((float)total / 256.0f), 1, 1);
+	//same group count as encrypt
+	glDispatchCompute((GLuint)(((size_t)total + 32767) / 32768), 1, 1);
 	glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
 
 	uint32_t* ptr = (uint32_t*)glMapBuffer(GL_SHADER_STORAGE_BUFFER, GL_READ_ONLY);

@@ -1,7 +1,7 @@
 # GPU-Aided Bulk Image Encryption
 ### ChaCha20 × OpenGL Compute Shaders
 
-> **Status:** Working application done. Tested on RTX 3050 6GB hitting 200–500 MB/s throughput.
+> **Status:** Working application done. Tested on an RTX 3050 6GB Laptop GPU: **3.6 GB/s** in the ChaCha20 shader and **~300 MB/s** for the full encrypt step ([how it was measured](#performance)).
 
 ---
 
@@ -42,7 +42,7 @@ For each batch window, `image_loader` decodes only those files using `stb_image`
 
 ### 3. GPU Upload + ChaCha20 Dispatch
 
-The packed buffer is uploaded to a Shader Storage Buffer Object. The compute shader is dispatched with one thread group per 256 bytes. Each invocation generates a 64-byte ChaCha20 keystream block and XORs it against the corresponding buffer segment. Thousands of invocations run simultaneously across the entire batch.
+The packed buffer is uploaded to a Shader Storage Buffer Object. The compute shader is dispatched with one thread group per 32 KB (256 invocations). Each invocation generates two 64-byte ChaCha20 keystream blocks and XORs them against the corresponding buffer segment. Thousands of invocations run simultaneously across the entire batch.
 
 ### 4. Readback + Storage
 
@@ -59,6 +59,34 @@ The key + nonce for that batch is saved separately as `N_key.bin`.
 ### 5. Decryption
 
 XOR is self-inverse — the same shader with the same key + nonce reverses encryption exactly. The buffer is split back into individual images using the stored metadata and written to your chosen output folder.
+
+---
+
+## Performance
+
+Measured on an NVIDIA GeForce RTX 3050 6GB Laptop GPU (driver 620.85.02, OpenGL 4.6, Linux).
+
+### ChaCha20 shader
+
+| Buffer size | Median time | Throughput |
+| --- | --- | --- |
+| 64 MiB | 18.34 ms | 3.7 GB/s |
+| 256 MiB | 73.74 ms | 3.6 GB/s |
+| 1024 MiB | 295.94 ms | 3.6 GB/s |
+| 1920 MiB | 555.32 ms | 3.6 GB/s |
+| 1920 MiB, repeated for 15 s | 54 GB processed | 3.6 GB/s sustained |
+
+### Full encrypt step
+
+| Test | Throughput |
+| --- | --- |
+| `encrypt()`, 268 MB batches | 296 MB/s median (276–326 MB/s) |
+
+### How it was measured
+
+- **Shader:** GPU time from OpenGL `GL_TIME_ELAPSED` queries, median of 20 dispatches per size. This covers the cipher only, with the data already in VRAM.
+- **Full encrypt step:** wall-clock time of `encrypt()` over 6 runs, covering image load, GPU upload, encryption, readback and writing the `.cb` file. Input was an uncompressed 8192×10922 RGB image (PPM) on a RAM-backed disk; results vary with image format and storage speed.
+- **Correctness:** `.cb` output matched OpenSSL's ChaCha20 byte for byte for images from 3 bytes to 136 MB. For the shader buffers, 1 MiB samples from the start, middle and end matched as well.
 
 ---
 
